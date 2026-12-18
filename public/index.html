@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>English Club</title>
+<meta name="description" content="The English Club website: challenges, competitions and activities for students.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 26'%3E%3Cpath d='M3 2h24a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H12l-6 5v-5H3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z' fill='%232340d8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#home"><svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path d="M3 2h24a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H12l-6 5v-5H3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#ffd23f"/><text x="15" y="15" text-anchor="middle" font-family="Rubik" font-weight="800" font-size="11" fill="#151a33">EN</text></svg>English Club</a>
+  <div class="scroll" id="tabs"></div>
+  <span class="pts" id="who"></span>
+</div></nav>
+<main id="main"><div class="band"><div class="wrap"><p class="soft">Loading…</p></div></div></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<footer class="band"><div class="wrap">
+  <div><b class="ft">English Club</b><p style="margin-top:6px">Practise, play and compete in English.</p></div>
+  <div class="row" id="flinks"></div>
+</div></footer>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll(".stack td:not([data-l])")){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest("table").rows[0].cells[i]?.textContent||""}}).observe(document,{childList:true,subtree:true})</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="app.js" type="module"></script>
+</body>
+</html>
