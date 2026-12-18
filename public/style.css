@@ -20,7 +20,7 @@ button.small{min-height:36px;padding:0 12px;font-size:15px}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 button:disabled{opacity:.5;cursor:default}
 input,textarea,select{width:100%;padding:11px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
-input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue)}
+input[type=checkbox],input[type=radio]{flex:none;width:22px;height:22px;accent-color:var(--blue)}
 label{font-weight:700;display:block;margin:10px 0 4px}
 label.inline{display:flex;gap:10px;align-items:center;font-weight:600}
 .band{padding-block:clamp(28px,5vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}

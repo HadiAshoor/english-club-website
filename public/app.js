@@ -1,4 +1,5 @@
 // English Club front end: one page, views chosen by the URL hash.
+import { toEnglish, isArabic } from "./translit.js";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -95,7 +96,7 @@ VIEWS.welcome = async () => {
       <div id="in-ok" hidden><h3>Is this you?</h3><p class="big" style="font-size:clamp(28px,4vw,40px);letter-spacing:0;margin:10px 0;color:var(--ink)" id="in-name"></p><p class="soft" id="in-cls"></p><div class="row"><button id="in-yes">Yes, that's me</button><button class="ghost" id="in-no">No</button></div></div>
     </div>`, "hero");
   let pending = null;
-  $("f-in").onsubmit = async e => { e.preventDefault(); $("in-err").textContent = ""; try { pending = await api("/login", "POST", { kind: "student", id: $("in-id").value }); $("in-name").textContent = pending.user.name; $("in-cls").textContent = "Class " + pending.user.cls; $("f-in").hidden = true; $("in-ok").hidden = false; $("in-yes").focus(); } catch (x) { $("in-err").textContent = x.message; } };
+  $("f-in").onsubmit = async e => { e.preventDefault(); $("in-err").textContent = ""; try { pending = await api("/login", "POST", { kind: "student", id: $("in-id").value }); $("in-name").textContent = pending.user.name; $("in-cls").textContent = (pending.user.nameAr && pending.user.nameAr !== pending.user.name ? pending.user.nameAr + " · " : "") + "Class " + pending.user.cls; $("f-in").hidden = true; $("in-ok").hidden = false; $("in-yes").focus(); } catch (x) { $("in-err").textContent = x.message; } };
   $("in-yes").onclick = () => signIn(pending);
   $("in-no").onclick = () => { pending = null; $("in-ok").hidden = true; $("f-in").hidden = false; $("in-id").select(); $("in-err").textContent = "Check your ID number, or ask your teacher."; };
 };
@@ -258,10 +259,10 @@ VIEWS.dashboard = async () => {
     <div class="row" style="margin-bottom:14px"><div style="flex:1;min-width:180px"><label for="d-q" class="note" style="margin:0">Search</label><input id="d-q" placeholder="Name or ID"></div><div style="width:180px"><label for="d-cls" class="note" style="margin:0">Class</label><select id="d-cls"><option value="">All classes</option>${classes.map(c => `<option>${esc(c)}</option>`).join("")}</select></div><div style="align-self:flex-end"><button class="ghost" id="d-csv">Download CSV</button></div></div>
     ${R.students.length ? "" : `<p class="card tint">Your student list is empty. <a href="#roster">Upload it</a> so students can sign in.</p>`}
     <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Class</th><th>ID</th><th class="num">Points</th>${R.challenges.map(c => `<th class="num">${esc(c.title)}</th>`).join("")}<th>Last active</th></tr></thead><tbody id="d-rows"></tbody></table></div>`);
-  const filt = () => { const q = $("d-q").value.trim().toLowerCase(), c = $("d-cls").value; return R.students.filter(s => (!c || s.cls === c) && (!q || s.name.toLowerCase().includes(q) || String(s.id).toLowerCase().includes(q))).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name)); };
-  const draw = () => { $("d-rows").innerHTML = filt().map(s => `<tr><td><b>${esc(s.name)}</b>${s.registered ? "" : ` <span class="tag off" style="margin:0">Not signed in yet</span>`}</td><td>${esc(s.cls)}</td><td>${esc(s.id)}</td><td class="num"><b>${s.points}</b></td>${R.challenges.map(c => { const b = s.byChallenge[c.id]; return `<td class="num">${b ? `${b.best}/${b.total} <span class="note">(${b.attempts}×)</span>` : "—"}</td>`; }).join("")}<td>${ago(s.lastActive)}</td></tr>`).join("") || `<tr><td colspan="9" class="soft">No students match.</td></tr>`; };
+  const filt = () => { const q = $("d-q").value.trim().toLowerCase(), c = $("d-cls").value; return R.students.filter(s => (!c || s.cls === c) && (!q || (s.name + " " + s.nameEn).toLowerCase().includes(q) || String(s.id).toLowerCase().includes(q))).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name)); };
+  const draw = () => { $("d-rows").innerHTML = filt().map(s => `<tr><td><b dir="auto">${esc(s.name)}</b>${s.nameEn && s.nameEn !== s.name ? `<div class="note">${esc(s.nameEn)}</div>` : ""}${s.registered ? "" : ` <span class="tag off" style="margin:0">Not signed in yet</span>`}</td><td>${esc(s.cls)}</td><td>${esc(s.id)}</td><td class="num"><b>${s.points}</b></td>${R.challenges.map(c => { const b = s.byChallenge[c.id]; return `<td class="num">${b ? `${b.best}/${b.total} <span class="note">(${b.attempts}×)</span>` : "—"}</td>`; }).join("")}<td>${ago(s.lastActive)}</td></tr>`).join("") || `<tr><td colspan="9" class="soft">No students match.</td></tr>`; };
   $("d-q").oninput = draw; $("d-cls").onchange = draw; draw();
-  $("d-csv").onclick = () => { const rows = [["Name", "Class", "ID", "Signed in", "Points", ...R.challenges.map(c => c.title + " (best)"), "Last active"], ...filt().map(s => [s.name, s.cls, s.id, s.registered ? "yes" : "no", s.points, ...R.challenges.map(c => s.byChallenge[c.id]?.best ?? ""), s.lastActive ? new Date(s.lastActive).toLocaleString() : ""])]; download("english-club-results.csv", rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n")); };
+  $("d-csv").onclick = () => { const rows = [["Name", "English name", "Class", "ID", "Signed in", "Points", ...R.challenges.map(c => c.title + " (best)"), "Last active"], ...filt().map(s => [s.name, s.nameEn, s.cls, s.id, s.registered ? "yes" : "no", s.points, ...R.challenges.map(c => s.byChallenge[c.id]?.best ?? ""), s.lastActive ? new Date(s.lastActive).toLocaleString() : ""])]; download("english-club-results.csv", rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n")); };
 };
 function download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 function dialog(html) { const d = document.createElement("dialog"); d.innerHTML = html; document.body.append(d); d.addEventListener("close", () => d.remove()); d.showModal(); return d; }
@@ -271,13 +272,14 @@ VIEWS.roster = async () => {
   main.innerHTML = band(`<h2>Student list</h2><p>Students sign in with the <b>ID number</b> on this list, and the website shows their name and class from here. Change the list any time: students you remove can no longer sign in, and their results come back if you add them again.</p>
     <div class="grid wide"><div class="card yellow"><h3>Upload a list</h3><p>An Excel (.xlsx) or CSV file with columns for name, class and ID number. The first row should be the headings.</p><input type="file" id="ro-file" accept=".csv,.xlsx,.xls,text/csv" style="background:#fff;color:#151a33"><div class="row" style="margin-top:12px"><label class="inline" style="margin:0"><input type="radio" name="ro-mode" id="ro-replace" checked> Replace the list</label><label class="inline" style="margin:0"><input type="radio" name="ro-mode" id="ro-add"> Add to the list</label></div><p class="err" id="ro-err"></p></div>
     <div class="card"><h3>Add one student</h3><form id="ro-one"><div class="row"><div style="flex:2"><label for="ro-name">Name</label><input id="ro-name" required></div><div style="flex:1"><label for="ro-cls">Class</label><input id="ro-cls" required></div><div style="flex:1"><label for="ro-id">ID</label><input id="ro-id" required></div></div><button style="margin-top:12px">Add</button></form></div></div>`)
-    + band(`<div class="row between"><h3 style="margin:0"><span id="ro-n"></span> students</h3><div class="row"><span class="note" id="ro-dirty"></span><button id="ro-save" disabled>Save changes</button></div></div><p class="note">${updatedAt ? "Last saved " + ago(updatedAt) : "Not saved yet"} · You can edit any cell. </p><input id="ro-q" placeholder="Search the list" style="max-width:320px;margin-bottom:10px" aria-label="Search the list"><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Class</th><th>ID number</th><th>Signed in</th><th></th></tr></thead><tbody id="ro-rows"></tbody></table></div>`, "tint");
+    + band(`<div class="row between"><h3 style="margin:0"><span id="ro-n"></span> students</h3><div class="row"><span class="note" id="ro-dirty"></span><button id="ro-save" disabled>Save changes</button></div></div><p class="note">${updatedAt ? "Last saved " + ago(updatedAt) : "Not saved yet"} · You can edit any cell. </p><div class="row" style="margin-bottom:10px"><button class="ghost small" id="ro-fill">Fill in missing English names</button><span class="note">English names are written automatically from Arabic names. Names marked "Please check" were guessed, so correct them if needed. Students see the English name.</span></div><input id="ro-q" placeholder="Search the list" style="max-width:320px;margin-bottom:10px" aria-label="Search the list"><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>English name</th><th>Class</th><th>ID number</th><th>Signed in</th><th></th></tr></thead><tbody id="ro-rows"></tbody></table></div>`, "tint");
   const dirty = () => { $("ro-save").disabled = false; $("ro-dirty").textContent = "Unsaved changes"; };
-  const draw = () => { const q = $("ro-q").value.trim().toLowerCase(); $("ro-n").textContent = rows.length; $("ro-rows").innerHTML = rows.map((r, i) => ({ r, i })).filter(({ r }) => !q || (r.name + " " + r.cls + " " + r.id).toLowerCase().includes(q)).slice(0, 500).map(({ r, i }) => `<tr><td><input data-i="${i}" data-k="name" value="${esc(r.name)}" aria-label="Name"></td><td><input data-i="${i}" data-k="cls" value="${esc(r.cls)}" aria-label="Class" style="max-width:110px"></td><td><input data-i="${i}" data-k="id" value="${esc(r.id)}" aria-label="ID number" style="max-width:150px"></td><td>${r.registered ? "Yes" : `<span class="soft">Not yet</span>`}</td><td><button class="small ghost" data-del="${i}">Remove</button></td></tr>`).join("") || `<tr><td colspan="5" class="soft">The list is empty.</td></tr>`;
-    main.querySelectorAll("[data-k]").forEach(inp => inp.oninput = () => { rows[+inp.dataset.i][inp.dataset.k] = inp.value; dirty(); });
+  const draw = () => { const q = $("ro-q").value.trim().toLowerCase(); $("ro-n").textContent = rows.length; $("ro-rows").innerHTML = rows.map((r, i) => ({ r, i })).filter(({ r }) => !q || (r.name + " " + (r.nameEn || "") + " " + r.cls + " " + r.id).toLowerCase().includes(q)).slice(0, 500).map(({ r, i }) => `<tr><td><input data-i="${i}" data-k="name" value="${esc(r.name)}" aria-label="Name" dir="auto"></td><td><input data-i="${i}" data-k="nameEn" value="${esc(r.nameEn || "")}" aria-label="English name">${r.check ? `<span class="tag off" style="margin:4px 0 0">Please check</span>` : ""}</td><td><input data-i="${i}" data-k="cls" value="${esc(r.cls)}" aria-label="Class" style="max-width:110px"></td><td><input data-i="${i}" data-k="id" value="${esc(r.id)}" aria-label="ID number" style="max-width:150px"></td><td>${r.registered ? "Yes" : `<span class="soft">Not yet</span>`}</td><td><button class="small ghost" data-del="${i}">Remove</button></td></tr>`).join("") || `<tr><td colspan="6" class="soft">The list is empty.</td></tr>`;
+    main.querySelectorAll("[data-k]").forEach(inp => inp.oninput = () => { const r = rows[+inp.dataset.i]; r[inp.dataset.k] = inp.value; if (inp.dataset.k === "nameEn") delete r.check; dirty(); });
     main.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { rows.splice(+b.dataset.del, 1); dirty(); draw(); }); };
   $("ro-q").oninput = draw; draw();
-  $("ro-one").onsubmit = e => { e.preventDefault(); rows.unshift({ name: $("ro-name").value.trim(), cls: $("ro-cls").value.trim(), id: $("ro-id").value.trim() }); e.target.reset(); dirty(); draw(); $("ro-name").focus(); };
+  $("ro-fill").onclick = () => { let n = 0; rows = rows.map(r => { if (r.nameEn?.trim()) return r; const x = withEnglish(r); if (x.nameEn) n++; return x; }); draw(); if (n) dirty(); toast(n ? `Added ${n} English names. Check them, then press Save changes.` : "Every Arabic name already has an English name."); };
+  $("ro-one").onsubmit = e => { e.preventDefault(); rows.unshift(withEnglish({ name: $("ro-name").value.trim(), cls: $("ro-cls").value.trim(), id: $("ro-id").value.trim() })); e.target.reset(); dirty(); draw(); $("ro-name").focus(); };
   $("ro-save").onclick = async () => { try { const r = await api("/admin/roster", "PUT", { rows }); toast(`Saved ${r.saved} students${r.skipped ? `, skipped ${r.skipped} incomplete or repeated rows` : ""}.`); render(); } catch (x) { toast(x.message); } };
   $("ro-file").onchange = async e => {
     $("ro-err").textContent = ""; const f = e.target.files[0]; if (!f) return;
@@ -291,11 +293,13 @@ VIEWS.roster = async () => {
       }
       const hdr = (grid[0] || []).map(h => String(h).toLowerCase());
       const find = res => hdr.findIndex(h => res.some(r => r.test(h)));
-      let ni = find([/name/, /student/]), ci = find([/class/, /grade/, /form/, /section/, /group/]), ii = find([/\bid\b/, /id ?n/, /number/, /no\.?$/, /code/, /student id/]);
+      const ei = find([/english/, /انجليزي|إنجليزي|بالانجليزي/]);
+      if (ei >= 0) hdr[ei] = "";
+      let ni = find([/name/, /student/, /اسم|الاسم/]), ci = find([/class/, /grade/, /form/, /section/, /group/, /الصف|الشعبة|الشعبه|صف/]), ii = find([/\bid\b/, /id ?n/, /cpr/, /number/, /no\.?$/, /code/, /student id/, /الرقم|رقم|الهوية|الهويه|السجل/]);
       if (ni < 0 || ci < 0 || ii < 0 || new Set([ni, ci, ii]).size < 3) throw new Error("Couldn't find columns called Name, Class and ID in the first row. Rename the headings and try again.");
       const fn = find([/first/]), ln = find([/last|surname|family/]);
-      const got = grid.slice(1).map(r => ({ name: (fn >= 0 && ln >= 0 ? `${r[fn]} ${r[ln]}` : r[ni]).toString().trim(), cls: String(r[ci]).trim(), id: String(r[ii]).trim() })).filter(r => r.name || r.id);
-      if ($("ro-replace").checked) { const old = Object.fromEntries(rows.map(r => [r.id, r.registered])); rows = got.map(r => ({ ...r, registered: old[r.id] })); }
+      const got = grid.slice(1).map(r => ({ name: (fn >= 0 && ln >= 0 ? `${r[fn]} ${r[ln]}` : r[ni]).toString().trim(), cls: String(r[ci]).trim(), id: String(r[ii]).trim(), nameEn: ei >= 0 ? String(r[ei]).trim() : "" })).filter(r => r.name || r.id).map(withEnglish);
+      if ($("ro-replace").checked) { const old = Object.fromEntries(rows.map(r => [r.id, r])); rows = got.map(r => ({ ...r, registered: old[r.id]?.registered, ...(old[r.id]?.nameEn && old[r.id].name === r.name && !r.nameEnFromFile ? { nameEn: old[r.id].nameEn, check: false } : {}) })); }
       else { const ids = new Set(rows.map(r => r.id)); rows.push(...got.filter(r => !ids.has(r.id))); }
       dirty(); draw(); toast(`Read ${got.length} students from the file. Check them, then press Save changes.`);
     } catch (x) { $("ro-err").textContent = x.message; }
@@ -317,6 +321,14 @@ function parseCSV(t) {
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
   return rows.filter(r => r.some(c => c.trim()));
+}
+
+// Fill in the English spelling of an Arabic name, unless one is already there.
+function withEnglish(r) {
+  if (r.nameEn && r.nameEn.trim()) return { ...r, nameEnFromFile: true };
+  if (!isArabic(r.name)) return { ...r, nameEn: "" };
+  const t = toEnglish(r.name);
+  return { ...r, nameEn: t.en, check: !t.sure };
 }
 
 // generic list manager for challenges, competitions and posts
