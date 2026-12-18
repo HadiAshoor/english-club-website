@@ -93,5 +93,5 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 .hero .card p{color:var(--soft)}
-.school{background:#fff;border-bottom:1px solid #dfe3f5;padding:8px max(5vw,16px);display:flex;justify-content:center}
-.school img{display:block;width:100%;max-width:691px;height:auto}
+.school{background:var(--blue);padding:10px max(5vw,16px) 0}
+.school img{display:block;height:auto;width:min(100%,380px);opacity:.92}
