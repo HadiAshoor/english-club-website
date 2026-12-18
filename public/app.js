@@ -139,6 +139,11 @@ VIEWS.home = async () => {
       <div class="card yellow"><span class="tag">This week's challenge</span><h3>${wk ? esc(wk.title) : "Coming soon"}</h3><p>${wk ? esc(wk.desc) : "Your teachers are preparing challenges."}</p>${wk ? `<a class="btn" href="#challenges" data-start="${esc(wk.id)}">Play now</a>` : ""}</div>
       <div class="card"><span class="tag">Next competition</span><h3>${next ? esc(next.title) : "None scheduled yet"}</h3><p class="soft">${next ? fmtDate(next.date).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) : "Check back soon."}</p><a class="btn ghost" href="#competitions">All competitions</a></div>
       <div class="card"><span class="tag">Word of the day</span><h3>${w[0]}</h3><p class="soft">${w[2]}</p><a class="btn ghost" href="#activities">More activities</a></div></div>`)
+    + band(`<h2>This week</h2><div class="grid">
+      <div class="card"><span class="tag">Your streak</span><div class="big">${d.me.streak}<span style="font-size:22px;letter-spacing:0"> ${d.me.streak === 1 ? "week" : "weeks"}</span></div><p class="soft" style="margin-top:8px">${d.me.week ? `+${d.me.week} points this week. Keep it going!` : d.me.streak ? "Earn points this week to keep your streak alive." : "Earn points this week to start a streak."}</p></div>
+      <div class="card yellow"><span class="tag">Student of the week</span>${d.studentOfWeek ? `<h3 style="font-size:26px;margin-top:4px">${esc(d.studentOfWeek.name)}</h3><p>Class ${esc(d.studentOfWeek.cls)} · +${d.studentOfWeek.points} points ${d.studentOfWeek.which === "last" ? "last week" : "so far this week"}</p>` : `<h3>Could be you!</h3><p>The student who earns the most points in a week gets the title.</p>`}</div>
+      ${(() => { const mc = d.classes.find(c => c.mine); return `<div class="card"><span class="tag">Class vs class</span>${mc ? `<div class="big">#${mc.rank}<span style="font-size:22px;letter-spacing:0"> of ${d.classes.length}</span></div><p class="soft" style="margin-top:8px">Class ${esc(mc.cls)} averages ${mc.avg} points per student.</p>` : `<p class="soft">No class results yet.</p>`}<a class="btn ghost" href="#leaderboard">Class leaderboard</a></div>`; })()}
+    </div>`)
     + band(`<h2>Club news</h2>${d.posts.length ? d.posts.map(p => `<article class="post"><h3>${p.pinned ? "Pinned: " : ""}${esc(p.title)}</h3><p class="note">${esc(p.author)} · ${new Date(p.at).toLocaleDateString(undefined, { day: "numeric", month: "long" })}</p><p>${esc(p.body)}</p></article>`).join("") : `<p class="soft">No news yet.</p>`}`, "tint");
   main.querySelectorAll("[data-start]").forEach(a => a.onclick = () => sessionStorage.setItem("ec.start", a.dataset.start));
 };
@@ -227,9 +232,16 @@ VIEWS.activities = async () => {
 VIEWS.leaderboard = async () => {
   const d = await loadHome(true);
   const classes = [...new Set(d.leaderboard.map(r => r.cls))].sort();
-  main.innerHTML = band(`<div class="row between"><h2>Leaderboard</h2><div style="width:200px"><label for="lb-cls" class="note" style="margin:0">Class</label><select id="lb-cls"><option value="">Whole club</option>${classes.map(c => `<option>${esc(c)}</option>`).join("")}</select></div></div><div class="scroll"><table><thead><tr><th>#</th><th>Name</th><th>Class</th><th class="num">Points</th></tr></thead><tbody id="lb"></tbody></table></div>`);
+  const max = Math.max(1, ...d.classes.map(c => c.avg));
+  main.innerHTML = band(`<div class="tabsub"><button id="lb-t1" class="small">Students</button><button id="lb-t2" class="small ghost">Class vs class</button></div>
+    <div id="lb-s"><div class="row between"><h2>Top students</h2><div style="width:200px"><label for="lb-cls" class="note" style="margin:0">Class</label><select id="lb-cls"><option value="">Whole club</option>${classes.map(c => `<option>${esc(c)}</option>`).join("")}</select></div></div><div class="scroll"><table><thead><tr><th>#</th><th>Name</th><th>Class</th><th class="num">Points</th></tr></thead><tbody id="lb"></tbody></table></div></div>
+    <div id="lb-c" hidden><h2>Class vs class</h2><p class="soft">Classes are ranked by average points per student, so small and big classes compete fairly. Every point you earn helps your class.</p>
+      <div class="hbars">${d.classes.map(c => `<div class="hb ${c.mine ? "mine" : ""}" title="Class ${esc(c.cls)}: ${c.avg} points per student, ${c.points} in total, ${c.active} of ${c.members} students taking part"><span class="hb-l"><b class="rank">${c.rank}</b> ${esc(c.cls)}${c.mine ? " (you)" : ""}</span><span class="hb-t"><i style="width:${c.avg / max * 100}%"></i></span><span class="hb-v">${c.avg}</span></div>`).join("") || `<p class="soft">No classes yet.</p>`}</div>
+      <div class="scroll" style="margin-top:22px"><table class="stack"><thead><tr><th>#</th><th>Class</th><th class="num">Points per student</th><th class="num">Total points</th><th class="num">Taking part</th><th class="num">This week</th></tr></thead><tbody>${d.classes.map(c => `<tr class="${c.mine ? "me" : ""}"><td class="rank">${c.rank}</td><td><b>${esc(c.cls)}</b></td><td class="num"><b>${c.avg}</b></td><td class="num">${c.points}</td><td class="num">${c.active} of ${c.members}</td><td class="num">+${c.week}</td></tr>`).join("")}</tbody></table></div></div>`);
   const draw = () => { const f = $("lb-cls").value; const rows = d.leaderboard.filter(r => !f || r.cls === f); $("lb").innerHTML = rows.map((r, i) => `<tr class="${r.me ? "me" : ""}"><td class="rank">${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td class="num"><b>${r.points}</b></td></tr>`).join("") || `<tr><td colspan="4" class="soft">No points yet. Be the first!</td></tr>`; };
   $("lb-cls").onchange = draw; draw();
+  const tab = c => { $("lb-s").hidden = c; $("lb-c").hidden = !c; $("lb-t1").classList.toggle("ghost", c); $("lb-t2").classList.toggle("ghost", !c); };
+  $("lb-t1").onclick = () => tab(false); $("lb-t2").onclick = () => tab(true);
 };
 
 VIEWS.me = async () => {
@@ -256,14 +268,34 @@ VIEWS.dashboard = async () => {
   const reg = R.students.filter(s => s.registered).length, active = R.students.filter(s => s.points > 0).length;
   main.innerHTML = band(`<h2>Student results</h2>
     <div class="grid" style="margin-bottom:22px"><div class="card yellow"><div class="soft">On the club list</div><div class="big">${R.students.length}</div></div><div class="card"><div class="soft">Have signed in</div><div class="big">${reg}</div></div><div class="card"><div class="soft">Have earned points</div><div class="big">${active}</div></div></div>
+    ${dashCharts(R)}
+    <h3 style="margin-top:30px">All students</h3>
     <div class="row" style="margin-bottom:14px"><div style="flex:1;min-width:180px"><label for="d-q" class="note" style="margin:0">Search</label><input id="d-q" placeholder="Name or ID"></div><div style="width:180px"><label for="d-cls" class="note" style="margin:0">Class</label><select id="d-cls"><option value="">All classes</option>${classes.map(c => `<option>${esc(c)}</option>`).join("")}</select></div><div style="align-self:flex-end"><button class="ghost" id="d-csv">Download CSV</button></div></div>
     ${R.students.length ? "" : `<p class="card tint">Your student list is empty. <a href="#roster">Upload it</a> so students can sign in.</p>`}
-    <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Class</th><th>ID</th><th class="num">Points</th>${R.challenges.map(c => `<th class="num">${esc(c.title)}</th>`).join("")}<th>Last active</th></tr></thead><tbody id="d-rows"></tbody></table></div>`);
+    <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Class</th><th>ID</th><th class="num">Points</th><th class="num">Streak</th>${R.challenges.map(c => `<th class="num">${esc(c.title)}</th>`).join("")}<th>Last active</th></tr></thead><tbody id="d-rows"></tbody></table></div>`);
   const filt = () => { const q = $("d-q").value.trim().toLowerCase(), c = $("d-cls").value; return R.students.filter(s => (!c || s.cls === c) && (!q || (s.name + " " + s.nameEn).toLowerCase().includes(q) || String(s.id).toLowerCase().includes(q))).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name)); };
-  const draw = () => { $("d-rows").innerHTML = filt().map(s => `<tr><td><b dir="auto">${esc(s.name)}</b>${s.nameEn && s.nameEn !== s.name ? `<div class="note">${esc(s.nameEn)}</div>` : ""}${s.registered ? "" : ` <span class="tag off" style="margin:0">Not signed in yet</span>`}</td><td>${esc(s.cls)}</td><td>${esc(s.id)}</td><td class="num"><b>${s.points}</b></td>${R.challenges.map(c => { const b = s.byChallenge[c.id]; return `<td class="num">${b ? `${b.best}/${b.total} <span class="note">(${b.attempts}×)</span>` : "—"}</td>`; }).join("")}<td>${ago(s.lastActive)}</td></tr>`).join("") || `<tr><td colspan="9" class="soft">No students match.</td></tr>`; };
+  const draw = () => { $("d-rows").innerHTML = filt().map(s => `<tr><td><b dir="auto">${esc(s.name)}</b>${s.nameEn && s.nameEn !== s.name ? `<div class="note">${esc(s.nameEn)}</div>` : ""}${s.registered ? "" : ` <span class="tag off" style="margin:0">Not signed in yet</span>`}</td><td>${esc(s.cls)}</td><td>${esc(s.id)}</td><td class="num"><b>${s.points}</b></td><td class="num">${s.streak ? s.streak + " wk" : "—"}</td>${R.challenges.map(c => { const b = s.byChallenge[c.id]; return `<td class="num">${b ? `${b.best}/${b.total} <span class="note">(${b.attempts}×)</span>` : "—"}</td>`; }).join("")}<td>${ago(s.lastActive)}</td></tr>`).join("") || `<tr><td colspan="9" class="soft">No students match.</td></tr>`; };
   $("d-q").oninput = draw; $("d-cls").onchange = draw; draw();
   $("d-csv").onclick = () => { const rows = [["Name", "English name", "Class", "ID", "Signed in", "Points", ...R.challenges.map(c => c.title + " (best)"), "Last active"], ...filt().map(s => [s.name, s.nameEn, s.cls, s.id, s.registered ? "yes" : "no", s.points, ...R.challenges.map(c => s.byChallenge[c.id]?.best ?? ""), s.lastActive ? new Date(s.lastActive).toLocaleString() : ""])]; download("english-club-results.csv", rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n")); };
 };
+// Charts for teachers: one measure per chart, single hue, value labelled at the end of each bar.
+function dashCharts(R) {
+  if (!R.students.length) return "";
+  const cls = R.classes, maxAvg = Math.max(1, ...cls.map(c => c.avg));
+  const bar = (label, pct, value, tip, w = pct) => `<div class="hb" title="${esc(tip)}"><span class="hb-l">${label}</span><span class="hb-t"><i style="width:${w}%"></i></span><span class="hb-v">${value}</span></div>`;
+  const byPart = [...cls].sort((a, b) => b.active / b.members - a.active / a.members);
+  const wk = R.weeks.map(k => ({ k, n: R.students.filter(s => k in (s.weekly || {})).length, pts: R.students.reduce((a, s) => a + (s.weekly?.[k] || 0), 0) }));
+  const maxN = Math.max(1, ...wk.map(w => w.n));
+  const fmtW = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
+  const sow = R.studentOfWeek;
+  return `<div class="grid wide" style="margin-top:8px">
+    <div class="card"><h3>Average points per student, by class</h3><p class="note">How the class competition stands. Hover a bar for details.</p><div class="hbars">${cls.map(c => bar(esc(c.cls), c.avg / maxAvg * 100, c.avg, `Class ${c.cls}: ${c.avg} points per student, ${c.points} in total`)).join("")}</div></div>
+    <div class="card"><h3>Students taking part, by class</h3><p class="note">Share of each class that has earned points.</p><div class="hbars">${byPart.map(c => { const p = Math.round(c.active / c.members * 100); return bar(esc(c.cls), p, p + "%", `Class ${c.cls}: ${c.active} of ${c.members} students have earned points`); }).join("")}</div></div>
+    <div class="card"><h3>Active students each week</h3><p class="note">Students who played a challenge or earned points, last 8 weeks (weeks start on Sunday).</p>
+      <div class="cols">${wk.map(w => `<div class="col" title="Week of ${fmtW(w.k)}: ${w.n} active students, ${w.pts} points earned"><span class="col-v">${w.n}</span><span class="col-t"><i style="height:${w.n / maxN * 100}%"></i></span><span class="col-l">${fmtW(w.k)}</span></div>`).join("")}</div></div>
+    <div class="card yellow"><h3>Student of the week</h3>${sow ? `<p class="big" style="font-size:clamp(26px,3vw,34px);letter-spacing:0;margin:8px 0">${esc(sow.name)}</p><p>Class ${esc(sow.cls)} · +${sow.points} points ${sow.which === "last" ? "last week" : "so far this week"}</p>` : `<p>No one has earned points recently.</p>`}<p class="note" style="color:#3d3a26">Shown on every student's home page. It's last week's top scorer, or this week's leader until a week has finished.</p></div>
+  </div>`;
+}
 function download(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
 function dialog(html) { const d = document.createElement("dialog"); d.innerHTML = html; document.body.append(d); d.addEventListener("close", () => d.remove()); d.showModal(); return d; }
 VIEWS.roster = async () => {
