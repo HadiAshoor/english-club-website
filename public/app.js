@@ -104,8 +104,16 @@ VIEWS.teacher = async () => {
   main.innerHTML = band(`<div style="max-width:460px"><h2>Teacher sign-in</h2><form id="f-t" class="card">
     <label for="t-email">Email</label><input id="t-email" type="email" autocomplete="username" required>
     <label for="t-pw">Password</label><input id="t-pw" type="password" autocomplete="current-password" required>
-    <p class="err" id="t-err"></p><button>Sign in</button></form></div>`);
+    <p class="err" id="t-err"></p><div class="row between"><button>Sign in</button><button type="button" class="ghost" id="t-forgot">Forgot password?</button></div></form>
+    <form id="f-rec" class="card" hidden><h3>Reset your password</h3><p class="soft">Any other teacher can reset it for you from their Teachers page. Or reset it yourself with the club's setup code.</p>
+    <label for="rc-email">Your email</label><input id="rc-email" type="email" autocomplete="username" required>
+    <label for="rc-code">Setup code</label><input id="rc-code" autocomplete="off" required>
+    <label for="rc-pw">New password (8+ characters)</label><input id="rc-pw" type="password" minlength="8" autocomplete="new-password" required>
+    <p class="err" id="rc-err"></p><div class="row between"><button>Reset and sign in</button><button type="button" class="ghost" id="rc-back">Back</button></div></form></div>`);
   $("f-t").onsubmit = async e => { e.preventDefault(); try { signIn(await api("/login", "POST", { kind: "teacher", email: $("t-email").value, password: $("t-pw").value })); } catch (x) { $("t-err").textContent = x.message; } };
+  const sw = rec => { $("f-t").hidden = rec; $("f-rec").hidden = !rec; if (rec) { $("rc-email").value = $("t-email").value; $("rc-email").focus(); } };
+  $("t-forgot").onclick = () => sw(true); $("rc-back").onclick = () => sw(false);
+  $("f-rec").onsubmit = async e => { e.preventDefault(); try { signIn(await api("/recover", "POST", { email: $("rc-email").value, code: $("rc-code").value, password: $("rc-pw").value })); toast("Password changed. You're signed in."); } catch (x) { $("rc-err").textContent = x.message; } };
 };
 
 VIEWS.setup = async () => {
@@ -382,9 +390,14 @@ VIEWS.posts = () => manager("posts", "Posts", "News and announcements on every s
 VIEWS.teachers = async () => {
   const { items } = await api("/admin/teachers");
   main.innerHTML = band(`<h2>Teachers</h2><p class="soft">Every teacher can see results and manage the student list, challenges, competitions and posts.</p>
-    <div class="grid wide"><div class="card"><div class="scroll"><table><thead><tr><th>Name</th><th>Email</th><th></th></tr></thead><tbody>${items.map(t => `<tr><td><b>${esc(t.name)}</b>${t.owner ? ` <span class="tag" style="margin:0">Owner</span>` : ""}</td><td>${esc(t.email)}</td><td>${t.owner || t.email === user.email ? "" : `<button class="small ghost" data-rmt="${esc(t.email)}">Remove</button>`}</td></tr>`).join("")}</tbody></table></div></div>
+    <div class="grid wide"><div class="card"><div class="scroll"><table><thead><tr><th>Name</th><th>Email</th><th></th></tr></thead><tbody>${items.map(t => `<tr><td><b>${esc(t.name)}</b>${t.owner ? ` <span class="tag" style="margin:0">Owner</span>` : ""}</td><td>${esc(t.email)}</td><td><div class="row">${t.owner || t.email === user.email ? "" : `<button class="small ghost" data-rpt="${esc(t.email)}">Reset password</button><button class="small ghost" data-rmt="${esc(t.email)}">Remove</button>`}</div></td></tr>`).join("")}</tbody></table></div></div>
     <form class="card yellow" id="tt-f"><h3>Add a teacher</h3><label for="tt-name">Name</label><input id="tt-name" required><label for="tt-email">Email</label><input id="tt-email" type="email" required><label for="tt-pw">Starting password (8+ characters)</label><input id="tt-pw" minlength="8" required autocomplete="off"><p class="note" style="color:#3d3a26">Give them this password. They can change it under My account.</p><p class="err" id="tt-err"></p><button>Add teacher</button></form></div>`);
   $("tt-f").onsubmit = async e => { e.preventDefault(); try { await api("/admin/teachers", "POST", { name: $("tt-name").value, email: $("tt-email").value, password: $("tt-pw").value }); toast("Teacher added."); render(); } catch (x) { $("tt-err").textContent = x.message; } };
+  main.querySelectorAll("[data-rpt]").forEach(b => b.onclick = () => {
+    const d = dialog(`<h3>Reset password</h3><p class="soft">${esc(b.dataset.rpt)}</p><form id="rp-f"><label for="rp-pw">New password (8+ characters)</label><input id="rp-pw" minlength="8" required autocomplete="off"><p class="note">Give this password to the teacher. They can change it under My account.</p><p class="err" id="rp-err"></p><div class="row"><button>Save password</button><button type="button" class="ghost" id="rp-x">Cancel</button></div></form>`);
+    d.querySelector("#rp-x").onclick = () => d.close();
+    d.querySelector("#rp-f").onsubmit = async e => { e.preventDefault(); try { await api(`/admin/teachers/${encodeURIComponent(b.dataset.rpt)}/password`, "POST", { password: d.querySelector("#rp-pw").value }); toast("Password reset."); d.close(); } catch (x) { d.querySelector("#rp-err").textContent = x.message; } };
+  });
   main.querySelectorAll("[data-rmt]").forEach(b => b.onclick = async () => { if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Click again"; return; } try { await api("/admin/teachers/" + encodeURIComponent(b.dataset.rmt), "DELETE"); render(); } catch (x) { toast(x.message); } });
 };
 VIEWS.account = async () => { main.innerHTML = band(`<h2>My account</h2><p class="soft">${esc(user.name)} · ${esc(user.email)}</p>`) + band(passwordForm(8), "tint"); bindPassword(); };
